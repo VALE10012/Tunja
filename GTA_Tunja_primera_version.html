@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA Tunja — Primera versión</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#9bb8c9;font-family:Arial,sans-serif}
+  #hud{position:fixed;left:16px;top:14px;z-index:2;color:white;text-shadow:0 2px 5px #000;background:#101820b8;padding:12px 15px;border-radius:12px;line-height:1.45;max-width:310px}
+  #hud strong{font-size:18px;color:#ffe39b}
+  #help{position:fixed;right:16px;bottom:16px;z-index:2;color:white;background:#101820c9;padding:12px 14px;border-radius:12px;line-height:1.55;font-size:13px}
+  #status{color:#b9f2c6}
+  #loading{position:fixed;inset:0;display:grid;place-items:center;background:#18232d;color:white;z-index:5;font-size:18px}
+  #cross{position:fixed;left:50%;top:50%;width:5px;height:5px;background:#fff;border-radius:50%;z-index:1;opacity:.65}
+  @media(max-width:600px){#help{left:12px;right:12px;bottom:10px}#hud{max-width:240px;font-size:12px}}
+</style>
+</head>
+<body>
+<div id="loading">Cargando GTA Tunja…</div>
+<div id="hud"><strong>GTA TUNJA</strong><br>Primera versión jugable<br><span id="status">Modo: caminando</span><br><small>Zona de prueba inspirada en Tunja</small></div>
+<div id="cross"></div>
+<div id="help"><b>CONTROLES</b><br>W A S D — moverte / conducir<br>SHIFT — correr<br>E — entrar o salir del carro<br>Ratón — mirar alrededor</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9bb8c9);
+scene.fog = new THREE.Fog(0x9bb8c9, 65, 230);
+const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, .1, 500);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xe8f4ff,0x59604c,2.0));
+const sun = new THREE.DirectionalLight(0xffe1b5,2.3);
+sun.position.set(-35,65,25); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;
+scene.add(sun);
+
+const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
+const grass=mat(0x657b57), asphalt=mat(0x343b40), sidewalk=mat(0xb6b2a5), white=mat(0xe8e5d9);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,260),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+
+function box(w,h,d,material,x,y,z, parent=scene){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+// Street grid
+for(let i=-2;i<=2;i++){
+ const z=i*34;
+ box(15,.12,260,asphalt,0,0,z);
+ box(260,.12,15,asphalt,i*34,0,0);
+ box(17,.18,260,sidewalk,-16,0.02,z); box(17,.18,260,sidewalk,16,0.02,z);
+ box(260,.18,17,sidewalk,i*34,0.02,-16); box(260,.18,17,sidewalk,i*34,0.02,16);
+}
+const lineMat=mat(0xe9dfae);
+for(let z=-120;z<=120;z+=8) box(.16,.025,3,lineMat,0,.08,z);
+for(let x=-120;x<=120;x+=8) box(3,.025,.16,lineMat,x,.08,0);
+
+// Buildings around the test streets
+const facadeColors=[0xc8b69a,0xd7c9ad,0xb9b3a2,0xe0d3bd,0x9d9d91,0xc6a98c];
+function building(x,z,w,d,h,color, colonial=false){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ box(w,h,d,mat(color),0,h/2,0,g);
+ // roof/parapet
+ box(w+.35,.35,d+.35,mat(colonial?0x8a5540:0x77756e),0,h+.12,0,g);
+ const floors=Math.max(1,Math.floor(h/3.1));
+ for(let f=0;f<floors;f++){
+  for(let xx=-w/2+1.2;xx<w/2-0.5;xx+=2.5){
+   const win=box(.85,1.15,.08,mat(0x405866),xx,1.7+f*3.1,d/2+.05,g);
+   box(.95,.12,.14,mat(0xe4ddc9),xx,1.12+f*3.1,d/2+.12,g);
+  }
+ }
+ if(colonial){
+  box(w*.28,2.1,.18,mat(0x664532),0,1.05,d/2+.12,g);
+  for(let xx=-w/2+1;xx<w/2-1;xx+=2.8) box(.14,h,.14,mat(0xeee2cc),xx,h/2,d/2+.13,g);
+ }
+}
+for(let x=-95;x<=95;x+=24){
+ for(let z=-95;z<=95;z+=24){
+  if(Math.abs(x)<22 || Math.abs(z)<22) continue;
+  const w=12+Math.random()*7,d=12+Math.random()*7,h=7+Math.random()*17;
+  building(x+(Math.random()-.5)*5,z+(Math.random()-.5)*5,w,d,h,facadeColors[Math.floor(Math.random()*facadeColors.length)],Math.random()>.55);
+ }
+}
+// A recognizable small central square and church-like landmark
+const plaza=mat(0xc9c3b2);
+box(27,.22,27,plaza,25,.12,25);
+for(let x=15;x<=35;x+=5) for(let z=15;z<=35;z+=5){
+ if(Math.abs(x-25)<8 && Math.abs(z-25)<8) continue;
+ const trunk=mat(0x60442c), leaves=mat(0x456b42);
+ const tree=new THREE.Group();tree.position.set(x,.2,z);scene.add(tree);
+ const t=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,2,8),trunk);t.position.y=1;t.castShadow=true;tree.add(t);
+ const crown=new THREE.Mesh(new THREE.SphereGeometry(1.15,10,8),leaves);crown.position.y=2.5;crown.castShadow=true;tree.add(crown);
+}
+const church=new THREE.Group();church.position.set(25,.25,5);scene.add(church);
+box(13,10,8,mat(0xd8cbb4),0,5,0,church);
+box(15,.7,9,mat(0x805340),0,10.3,0,church);
+box(3.3,8,3.3,mat(0xd8cbb4),-3,13,0,church);
+box(3.3,8,3.3,mat(0xd8cbb4),3,13,0,church);
+const roof= new THREE.Mesh(new THREE.ConeGeometry(2.4,4,4),mat(0x805340));roof.position.set(-3,19,0);church.add(roof);
+const roof2=roof.clone();roof2.position.x=3;church.add(roof2);
+box(1.5,3,.2,mat(0x594637),0,1.8,4.1,church);
+
+// Player character
+const player=new THREE.Group();scene.add(player);player.position.set(0,0,8);
+const skin=mat(0xc98e68), shirt=mat(0x315c79), pants=mat(0x292e38), shoe=mat(0x17191c);
+const torso= new THREE.Mesh(new THREE.BoxGeometry(.8,1.1,.42),shirt);torso.position.y=1.55;torso.castShadow=true;player.add(torso);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.29,16,12),skin);head.position.y=2.32;head.castShadow=true;player.add(head);
+const legs=[];
+for(const x of [-.22,.22]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.25,.8,.28),pants);leg.position.set(x,.65,0);leg.castShadow=true;player.add(leg);legs.push(leg);
+ const foot=new THREE.Mesh(new THREE.BoxGeometry(.28,.16,.42),shoe);foot.position.set(x,.16,.06);player.add(foot);}
+for(const x of [-.52,.52]){const arm=new THREE.Mesh(new THREE.BoxGeometry(.22,.85,.24),skin);arm.position.set(x,1.55,0);arm.castShadow=true;player.add(arm);}
+
+// Car
+const car=new THREE.Group();scene.add(car);car.position.set(3,0,8);
+const carPaint=mat(0x9b2830,.35), glass=mat(0x233c4a,.25), rubber=mat(0x17191b);
+box(2.15,.65,4.2,carPaint,0,.72,0,car);
+box(1.65,.85,2.1,glass,0,1.42,-.15,car);
+box(1.95,.18,1.1,carPaint,0,1.0,1.25,car);
+const wheels=[];
+for(const x of [-1.08,1.08])for(const z of [-1.35,1.35]){
+ const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.25,16),rubber);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.43,z);wheel.castShadow=true;car.add(wheel);wheels.push(wheel);
+}
+for(const x of [-.7,.7]){box(.28,.2,.08,mat(0xffe5a1),x,.78,2.12,car);box(.28,.2,.08,mat(0x9c2424),x,.78,-2.12,car);}
+
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')toggleCar();});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let driving=false, yaw=0, cameraYaw=0, pitch=.18, mouseDown=false, lastX=0,lastY=0;
+renderer.domElement.addEventListener('mousedown',e=>{mouseDown=true;lastX=e.clientX;lastY=e.clientY;});
+addEventListener('mouseup',()=>mouseDown=false);
+addEventListener('mousemove',e=>{if(!mouseDown)return;cameraYaw-=(e.clientX-lastX)*.005;pitch=Math.max(-.05,Math.min(.65,pitch+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY;});
+renderer.domElement.addEventListener('click',()=>{if(document.pointerLockElement!==renderer.domElement && !('ontouchstart' in window)) renderer.domElement.requestPointerLock?.();});
+function toggleCar(){
+ if(!driving && player.position.distanceTo(car.position)<4.2){driving=true;player.visible=false;}
+ else if(driving){driving=false;player.visible=true;player.position.copy(car.position).add(new THREE.Vector3(2.2,0,0));}
+ document.getElementById('status').textContent=driving?'Modo: conduciendo':'Modo: caminando';
+}
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
+ const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
+ if(driving){
+  let throttle=(keys.w?1:0)-(keys.s?1:0), steer=(keys.d?1:0)-(keys.a?1:0);
+  car.rotation.y += steer*dt*(1.25+Math.abs(throttle)*.8)*(throttle<0?-1:1);
+  const dir=new THREE.Vector3(Math.sin(car.rotation.y),0,Math.cos(car.rotation.y));
+  car.position.addScaledVector(dir,throttle*dt*13);
+  car.position.x=THREE.MathUtils.clamp(car.position.x,-122,122);car.position.z=THREE.MathUtils.clamp(car.position.z,-122,122);
+  wheels.forEach(w=>w.rotation.x+=throttle*dt*5);
+  yaw=car.rotation.y;
+ } else {
+  let move=(keys.w?1:0)-(keys.s?1:0), side=(keys.d?1:0)-(keys.a?1:0);
+  const speed=keys.shift?8:4.5;
+  const dir=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
+  const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  player.position.addScaledVector(dir,move*speed*dt);
+  player.position.addScaledVector(right,side*speed*dt);
+  if(move||side){yaw=Math.atan2(dir.x*move+right.x*side,dir.z*move+right.z*side);player.rotation.y=yaw;}
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-122,122);player.position.z=THREE.MathUtils.clamp(player.position.z,-122,122);
+ }
+ const target=driving?car.position:player.position;
+ const angle=driving?car.rotation.y:yaw;
+ const desired=new THREE.Vector3(target.x-Math.sin(angle+cameraYaw)*9, target.y+4.2+pitch*5, target.z-Math.cos(angle+cameraYaw)*9);
+ camera.position.lerp(desired,1-Math.pow(.001,dt));
+ camera.lookAt(target.x,target.y+1.25,target.z);
+ renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+document.getElementById('loading').remove();
+</script>
+</body>
+</html>
