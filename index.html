@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>GTA Tunja — Móvil</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bb8c9;font-family:Arial,sans-serif;touch-action:none}
+canvas{display:block}
+#hud{position:fixed;top:env(safe-area-inset-top,10px);left:10px;z-index:3;color:white;text-shadow:0 2px 4px #000;background:#101820bb;padding:9px 12px;border-radius:12px;font-size:12px;line-height:1.4;pointer-events:none}
+#hud strong{font-size:17px;color:#ffe39b}#status{color:#b9f2c6}
+#help{position:fixed;top:10px;right:10px;z-index:3;color:white;background:#101820aa;padding:7px 9px;border-radius:10px;font-size:10px;pointer-events:none}
+#joystick{position:fixed;left:18px;bottom:calc(22px + env(safe-area-inset-bottom));width:126px;height:126px;border:2px solid #ffffff99;border-radius:50%;background:#17232d66;z-index:4;touch-action:none}
+#stick{position:absolute;width:52px;height:52px;left:35px;top:35px;border-radius:50%;background:#ffffffbb;border:2px solid #fff;box-shadow:0 2px 10px #0006}
+#buttons{position:fixed;right:15px;bottom:calc(22px + env(safe-area-inset-bottom));z-index:4;display:grid;grid-template-columns:repeat(2,62px);gap:10px;align-items:end}
+.ctrl{width:62px;height:62px;border-radius:50%;border:2px solid #ffffffcc;background:#17232ddd;color:white;font-weight:bold;font-size:13px;box-shadow:0 3px 10px #0006;touch-action:none}
+.ctrl:active{background:#a52b37}
+#lookzone{position:fixed;inset:90px 0 165px 35%;z-index:2;touch-action:none}
+#tip{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;background:#10182099;color:#fff;padding:6px 9px;border-radius:8px;font-size:10px;white-space:nowrap;pointer-events:none}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#18232d;color:white;z-index:10}
+</style>
+</head>
+<body>
+<div id="loading">Cargando GTA Tunja…</div>
+<div id="hud"><strong>GTA TUNJA</strong><br>Versión móvil · Mundo 3D<br><span id="status">Modo: caminando</span></div>
+<div id="help">Arrastra el lado derecho<br>para mover la cámara</div>
+<div id="lookzone"></div>
+<div id="tip">Acércate al carro y toca AUTO</div>
+<div id="joystick"><div id="stick"></div></div>
+<div id="buttons">
+ <button class="ctrl" id="carbtn">AUTO</button>
+ <button class="ctrl" id="runbtn">CORRER</button>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb8c9);scene.fog=new THREE.Fog(0x9bb8c9,65,230);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe8f4ff,0x59604c,2));
+const sun=new THREE.DirectionalLight(0xffe1b5,2);sun.position.set(-35,65,25);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+function box(w,h,d,m,x,y,z,p=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
+const grass=mat(0x657b57),road=mat(0x343b40),side=mat(0xb6b2a5);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,260),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+for(let i=-2;i<=2;i++){let z=i*34;box(15,.12,260,road,0,0,z);box(17,.18,260,side,-16,.02,z);box(17,.18,260,side,16,.02,z);box(260,.12,15,road,i*34,0,0);box(260,.18,17,side,i*34,.02,-16);box(260,.18,17,side,i*34,.02,16)}
+const fac=[0xc8b69a,0xd7c9ad,0xb9b3a2,0xe0d3bd,0x9d9d91,0xc6a98c];
+function building(x,z,w,d,h,c){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);box(w,h,d,mat(c),0,h/2,0,g);box(w+.3,.35,d+.3,mat(0x805340),0,h+.12,0,g);for(let f=0;f<Math.floor(h/3.1);f++)for(let xx=-w/2+1.2;xx<w/2-.5;xx+=2.5){box(.85,1.15,.08,mat(0x405866),xx,1.7+f*3.1,d/2+.05,g);box(.95,.12,.14,mat(0xe4ddc9),xx,1.12+f*3.1,d/2+.12,g)}}
+for(let x=-95;x<=95;x+=24)for(let z=-95;z<=95;z+=24)if(Math.abs(x)>=22&&Math.abs(z)>=22)building(x+(Math.random()-.5)*5,z+(Math.random()-.5)*5,12+Math.random()*7,12+Math.random()*7,7+Math.random()*17,fac[Math.floor(Math.random()*fac.length)]);
+// Plaza and landmark
+box(27,.22,27,mat(0xc9c3b2),25,.12,25);
+for(let x=15;x<=35;x+=5)for(let z=15;z<=35;z+=5){if(Math.abs(x-25)<8&&Math.abs(z-25)<8)continue;const g=new THREE.Group();g.position.set(x,.2,z);scene.add(g);const tr=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,2,8),mat(0x60442c));tr.position.y=1;g.add(tr);const lf=new THREE.Mesh(new THREE.SphereGeometry(1.15,10,8),mat(0x456b42));lf.position.y=2.5;g.add(lf)}
+const church=new THREE.Group();church.position.set(25,.25,5);scene.add(church);box(13,10,8,mat(0xd8cbb4),0,5,0,church);box(15,.7,9,mat(0x805340),0,10.3,0,church);for(const x of [-3,3]){box(3.3,8,3.3,mat(0xd8cbb4),x,13,0,church);const roof=new THREE.Mesh(new THREE.ConeGeometry(2.4,4,4),mat(0x805340));roof.position.set(x,19,0);church.add(roof)}
+// Player
+const player=new THREE.Group();scene.add(player);player.position.set(0,0,8);
+box(.8,1.1,.42,mat(0x315c79),0,1.55,0,player);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.29,14,10),mat(0xc98e68));head.position.y=2.32;player.add(head);
+for(const x of [-.22,.22]){box(.25,.8,.28,mat(0x292e38),x,.65,0,player);box(.28,.16,.42,mat(0x17191c),x,.16,.06,player)}
+for(const x of [-.52,.52])box(.22,.85,.24,mat(0xc98e68),x,1.55,0,player);
+// Car
+const car=new THREE.Group();scene.add(car);car.position.set(3,0,8);box(2.15,.65,4.2,mat(0x9b2830,.35),0,.72,0,car);box(1.65,.85,2.1,mat(0x233c4a,.25),0,1.42,-.15,car);
+const wheels=[];for(const x of [-1.08,1.08])for(const z of [-1.35,1.35]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.25,14),mat(0x17191b));w.rotation.z=Math.PI/2;w.position.set(x,.43,z);car.add(w);wheels.push(w)}
+for(const x of [-.7,.7]){box(.28,.2,.08,mat(0xffe5a1),x,.78,2.12,car);box(.28,.2,.08,mat(0x9c2424),x,.78,-2.12,car)}
+let driving=false,yaw=0,camYaw=0,pitch=.18;const move={x:0,y:0};let running=false;
+function toggleCar(){if(!driving&&player.position.distanceTo(car.position)<4.5){driving=true;player.visible=false}else if(driving){driving=false;player.visible=true;player.position.copy(car.position).add(new THREE.Vector3(2.2,0,0))}document.getElementById('status').textContent=driving?'Modo: conduciendo':'Modo: caminando';}
+document.getElementById('carbtn').addEventListener('pointerdown',e=>{e.preventDefault();toggleCar()});
+document.getElementById('runbtn').addEventListener('pointerdown',e=>{e.preventDefault();running=true});
+for(const ev of ['pointerup','pointercancel','pointerleave'])document.getElementById('runbtn').addEventListener(ev,()=>running=false);
+// Joystick with pointer capture
+const joy=document.getElementById('joystick'),stick=document.getElementById('stick');let joyId=null;
+joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);updateJoy(e)});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)updateJoy(e)});
+function updateJoy(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const max=43,len=Math.hypot(dx,dy);if(len>max){dx=dx/len*max;dy=dy/len*max}move.x=dx/max;move.y=-dy/max;stick.style.transform=`translate(${dx}px,${dy}px)`}
+function resetJoy(){joyId=null;move.x=0;move.y=0;stick.style.transform='translate(0,0)'}
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])joy.addEventListener(ev,resetJoy);
+// Drag right side to orbit camera
+const look=document.getElementById('lookzone');let lookId=null,lx=0,ly=0;
+look.addEventListener('pointerdown',e=>{lookId=e.pointerId;look.setPointerCapture(lookId);lx=e.clientX;ly=e.clientY});
+look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;camYaw-=(e.clientX-lx)*.008;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-ly)*.004,-.05,.65);lx=e.clientX;ly=e.clientY});
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])look.addEventListener(ev,()=>lookId=null);
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
+if(driving){const throttle=move.y,steer=move.x;car.rotation.y+=steer*dt*(1.25+Math.abs(throttle)*.8)*(throttle<0?-1:1);const d=new THREE.Vector3(Math.sin(car.rotation.y),0,Math.cos(car.rotation.y));car.position.addScaledVector(d,throttle*dt*13);wheels.forEach(w=>w.rotation.x+=throttle*dt*5);yaw=car.rotation.y}
+else{const speed=running?8:4.5;const f=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));player.position.addScaledVector(f,move.y*speed*dt);player.position.addScaledVector(r,move.x*speed*dt);if(Math.abs(move.x)+Math.abs(move.y)>.08){yaw=Math.atan2(f.x*move.y+r.x*move.x,f.z*move.y+r.z*move.x);player.rotation.y=yaw}}
+const target=driving?car.position:player.position,angle=driving?car.rotation.y:yaw;
+const desired=new THREE.Vector3(target.x-Math.sin(angle+camYaw)*9,target.y+4.2+pitch*5,target.z-Math.cos(angle+camYaw)*9);
+camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(target.x,target.y+1.25,target.z);renderer.render(scene,camera)}
+animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+document.getElementById('loading').remove();
+</script>
+</body></html>
